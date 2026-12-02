@@ -36,7 +36,7 @@ export const env = parsedEnv;
 export const FREE_PROVIDER_CAPABILITIES: Record<FreeAIProvider, ProviderCapability> = {
   gemini: {
     provider: 'gemini',
-    model: 'gemini-1.5-flash',
+    model: 'gemini-3.8-flash',
     maxTokens: 8192,
     supportsJsonMode: true,
     requestsPerMinuteLimit: 15,

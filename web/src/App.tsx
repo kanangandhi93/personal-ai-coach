@@ -22,7 +22,15 @@ import {
   ArrowRight,
   Wifi,
   WifiOff,
-  Settings
+  Settings,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Video,
+  Youtube
 } from 'lucide-react';
 import { 
   LearningGoal, 
@@ -34,7 +42,9 @@ import {
   MasteryLevel,
   DoubtRecord,
   PracticeExercise,
-  PracticeEvaluation
+  PracticeEvaluation,
+  VideoLectureStoryboard,
+  YouTubeVideoSuggestion
 } from '@coach/shared';
 
 const getInitialApiBase = (): string => {
@@ -45,7 +55,7 @@ const getInitialApiBase = (): string => {
       return 'http://localhost:4000';
     }
   }
-  return 'https://personal-ai-coach-tnul.onrender.com';
+  return 'http://80.225.213.19:4000';
 };
 
 type ActiveTab = 'roadmap' | 'teacher' | 'doubts' | 'practice' | 'mastery';
@@ -67,6 +77,18 @@ export default function App() {
   const [explanation, setExplanation] = useState<TeacherExplanation | null>(null);
   const [explanationStyle, setExplanationStyle] = useState<ExplanationStyle>('first_principles');
   const [selectedQuizAnswers, setSelectedQuizAnswers] = useState<Record<number, string>>({});
+
+  // Interactive AI Video Lecture & YouTube State
+  const [videoStoryboard, setVideoStoryboard] = useState<VideoLectureStoryboard | null>(null);
+  const [isLoadingVideo, setIsLoadingVideo] = useState<boolean>(false);
+  const [showVideoPlayer, setShowVideoPlayer] = useState<boolean>(false);
+  const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
+  const [isPlayingVideo, setIsPlayingVideo] = useState<boolean>(false);
+  const [isMutedVoice, setIsMutedVoice] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [youtubeVideos, setYoutubeVideos] = useState<YouTubeVideoSuggestion[]>([]);
+  const [activeYoutubeId, setActiveYoutubeId] = useState<string | null>(null);
+  const [isLoadingYoutube, setIsLoadingYoutube] = useState<boolean>(false);
   
   // Loading & Action States
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -232,10 +254,124 @@ export default function App() {
     } catch {}
   };
 
+  const stopSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  useEffect(() => {
+    if (!showVideoPlayer || !isPlayingVideo || !videoStoryboard?.slides?.length) {
+      stopSpeech();
+      return;
+    }
+
+    const slide = videoStoryboard.slides[currentSlideIndex];
+    if (!slide) {
+      setIsPlayingVideo(false);
+      return;
+    }
+
+    let advanced = false;
+    const goToNextSlide = () => {
+      if (advanced) return;
+      advanced = true;
+      if (currentSlideIndex < videoStoryboard.slides.length - 1) {
+        setCurrentSlideIndex(prev => prev + 1);
+      } else {
+        setIsPlayingVideo(false);
+      }
+    };
+
+    const wordCount = slide.narrationScript ? slide.narrationScript.split(/\s+/).length : 25;
+    const fallbackMs = Math.max(5000, Math.round(((wordCount / 2.4) * 1000) / playbackSpeed));
+    const timer = window.setTimeout(goToNextSlide, fallbackMs + 1500);
+
+    if (!isMutedVoice && typeof window !== 'undefined' && 'speechSynthesis' in window && slide.narrationScript) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(slide.narrationScript);
+        utter.rate = playbackSpeed;
+        utter.onend = () => {
+          window.clearTimeout(timer);
+          window.setTimeout(goToNextSlide, 600);
+        };
+        utter.onerror = () => {
+          // Fallback timer handles advancement smoothly
+        };
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // Fallback timer handles advancement
+      }
+    }
+
+    return () => {
+      window.clearTimeout(timer);
+      stopSpeech();
+    };
+  }, [showVideoPlayer, isPlayingVideo, currentSlideIndex, videoStoryboard, isMutedVoice, playbackSpeed]);
+
+  const fetchYoutubeSuggestions = async (conceptName: string, overrideUrl?: string) => {
+    const target = overrideUrl || apiBase;
+    setIsLoadingYoutube(true);
+    try {
+      const res = await fetch(`${target}/api/lessons/youtube/search?q=${encodeURIComponent(conceptName)}`, {
+        headers: { 'Authorization': 'Bearer dev-token' }
+      });
+      const data = await res.json();
+      if (Array.isArray(data.videos)) {
+        setYoutubeVideos(data.videos);
+      }
+    } catch {
+      setYoutubeVideos([]);
+    } finally {
+      setIsLoadingYoutube(false);
+    }
+  };
+
+  const handleWatchAiVideo = async () => {
+    if (!selectedLessonId || !explanation) return;
+    if (videoStoryboard && videoStoryboard.lessonId === selectedLessonId) {
+      setShowVideoPlayer(true);
+      setCurrentSlideIndex(0);
+      setIsPlayingVideo(true);
+      return;
+    }
+
+    setIsLoadingVideo(true);
+    try {
+      const res = await fetch(`${apiBase}/api/lessons/${selectedLessonId}/video-storyboard`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer dev-token'
+        },
+        body: JSON.stringify({ conceptName: explanation.title })
+      });
+      const data = await res.json();
+      if (data?.slides?.length) {
+        setVideoStoryboard(data);
+        setShowVideoPlayer(true);
+        setCurrentSlideIndex(0);
+        setIsPlayingVideo(true);
+      }
+    } catch {
+      alert('Could not generate AI Video Lecture. Please check server connection.');
+    } finally {
+      setIsLoadingVideo(false);
+    }
+  };
+
   const fetchLessonExplanation = async (lessonId: string, conceptName: string, goalId: string, style = explanationStyle, overrideUrl?: string) => {
     const target = overrideUrl || apiBase;
     setIsLoading(true);
     setSelectedQuizAnswers({});
+    setShowVideoPlayer(false);
+    setIsPlayingVideo(false);
+    setVideoStoryboard(null);
+    setActiveYoutubeId(null);
+    stopSpeech();
+    fetchYoutubeSuggestions(conceptName, target);
     try {
       const res = await fetch(`${target}/api/lessons/${lessonId}/teach`, {
         method: 'POST',
@@ -658,6 +794,157 @@ export default function App() {
               <div className="text-xs text-slate-500 text-center py-16">Teacher Agent is generating explanation...</div>
             ) : explanation ? (
               <div className="space-y-4 text-xs">
+                {/* Video Learning Studio Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-950/70 via-slate-900 to-sky-950/70 border border-indigo-500/30 rounded-xl p-4">
+                  <div>
+                    <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
+                      <Video className="w-4 h-4 text-sky-400" />
+                      Interactive AI Video Lesson
+                    </h4>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Watch an animated slide-by-slide walkthrough with AI voice narration.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleWatchAiVideo}
+                    disabled={isLoadingVideo}
+                    className="bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 disabled:opacity-60 text-white font-semibold px-4 py-2 rounded-lg text-xs flex items-center gap-2 shadow-lg shadow-sky-500/20 transition"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    {isLoadingVideo ? 'Creating Video...' : showVideoPlayer ? 'Restart AI Video' : 'Watch AI Video Lesson'}
+                  </button>
+                </div>
+
+                {/* Interactive AI Video Lecture Player */}
+                {showVideoPlayer && videoStoryboard && videoStoryboard.slides[currentSlideIndex] && (
+                  <div className="bg-slate-950 border border-sky-500/40 rounded-xl overflow-hidden shadow-2xl">
+                    {/* Video Cinema Stage */}
+                    <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/80 p-5 md:p-7 min-h-[270px] flex flex-col justify-between relative">
+                      <div className="flex items-center justify-between gap-2 mb-4">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                          Slide {currentSlideIndex + 1} / {videoStoryboard.slides.length}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {videoStoryboard.slides[currentSlideIndex].visualLabel && (
+                            <span className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                              {videoStoryboard.slides[currentSlideIndex].visualLabel}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowVideoPlayer(false);
+                              setIsPlayingVideo(false);
+                              stopSpeech();
+                            }}
+                            className="text-slate-400 hover:text-slate-200 text-xs font-bold px-2 py-0.5 rounded bg-slate-800/70"
+                          >
+                            ✕ Close
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4 my-auto">
+                        <h3 className="text-lg md:text-xl font-extrabold text-white tracking-tight">
+                          {videoStoryboard.slides[currentSlideIndex].title}
+                        </h3>
+                        <ul className="space-y-2">
+                          {videoStoryboard.slides[currentSlideIndex].bulletPoints.map((bp, idx) => (
+                            <li key={idx} className="flex items-start gap-2.5 text-slate-200 text-xs md:text-sm">
+                              <span className="w-1.5 h-1.5 rounded-full bg-sky-400 mt-1.5 shrink-0" />
+                              <span>{bp}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {videoStoryboard.slides[currentSlideIndex].codeHighlight && (
+                          <pre className="bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto">
+                            {videoStoryboard.slides[currentSlideIndex].codeHighlight?.code}
+                          </pre>
+                        )}
+                      </div>
+
+                      {/* Live Captions / Subtitles */}
+                      <div className="mt-5 bg-black/60 border border-slate-800/80 rounded-lg px-3.5 py-2.5 text-center">
+                        <p className="text-xs text-slate-200 italic leading-relaxed">
+                          "{videoStoryboard.slides[currentSlideIndex].narrationScript}"
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div className="h-1.5 bg-slate-900 w-full flex">
+                      {videoStoryboard.slides.map((_, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => setCurrentSlideIndex(idx)}
+                          className={`flex-1 cursor-pointer transition-all border-r border-slate-950 last:border-r-0 ${
+                            idx < currentSlideIndex
+                              ? 'bg-sky-500'
+                              : idx === currentSlideIndex
+                                ? 'bg-sky-400 animate-pulse'
+                                : 'bg-slate-800'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Player Controls */}
+                    <div className="bg-slate-900/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setCurrentSlideIndex(prev => Math.max(0, prev - 1))}
+                          disabled={currentSlideIndex === 0}
+                          className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 transition"
+                          title="Previous Slide"
+                        >
+                          <SkipBack className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsPlayingVideo(prev => !prev)}
+                          className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-white font-semibold text-xs flex items-center gap-1.5 transition"
+                        >
+                          {isPlayingVideo ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+                          {isPlayingVideo ? 'Pause' : 'Play'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentSlideIndex(prev => Math.min(videoStoryboard.slides.length - 1, prev + 1))}
+                          disabled={currentSlideIndex === videoStoryboard.slides.length - 1}
+                          className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 transition"
+                          title="Next Slide"
+                        >
+                          <SkipForward className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsMutedVoice(prev => !prev)}
+                          className={`p-2 rounded-lg border text-xs flex items-center gap-1.5 transition ${
+                            isMutedVoice
+                              ? 'bg-rose-950/50 border-rose-500/40 text-rose-300'
+                              : 'bg-slate-800 border-slate-700 text-slate-200'
+                          }`}
+                          title={isMutedVoice ? 'Unmute Voice' : 'Mute Voice'}
+                        >
+                          {isMutedVoice ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPlaybackSpeed(prev => (prev === 1 ? 1.25 : prev === 1.25 ? 1.5 : 1))}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[11px]"
+                        >
+                          {playbackSpeed}x
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
                   <h4 className="font-bold text-sky-400 mb-2 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4" />
@@ -762,6 +1049,71 @@ export default function App() {
                     </div>
                   </div>
                 )}
+
+                {/* 7. Curated YouTube Video Tutorials */}
+                <div className="bg-slate-950/70 border border-rose-900/40 rounded-lg p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="font-bold text-rose-400 flex items-center gap-1.5 text-sm">
+                      <Youtube className="w-4 h-4" />
+                      7. Recommended YouTube Video Tutorials
+                    </h4>
+                    {isLoadingYoutube && <span className="text-[11px] text-slate-500">Finding videos...</span>}
+                  </div>
+
+                  {activeYoutubeId && (
+                    <div className="mb-4 rounded-xl overflow-hidden border border-slate-800 bg-black aspect-video">
+                      <iframe
+                        className="w-full h-full"
+                        src={`https://www.youtube.com/embed/${activeYoutubeId}?autoplay=1`}
+                        title="YouTube video player"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  )}
+
+                  {youtubeVideos.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {youtubeVideos.map((vid) => (
+                        <div
+                          key={vid.videoId}
+                          onClick={() => setActiveYoutubeId(vid.videoId)}
+                          className={`group cursor-pointer rounded-lg border overflow-hidden transition bg-slate-900/80 ${
+                            activeYoutubeId === vid.videoId
+                              ? 'border-rose-500 ring-1 ring-rose-500/40'
+                              : 'border-slate-800 hover:border-rose-500/50'
+                          }`}
+                        >
+                          <div className="relative aspect-video bg-slate-950 overflow-hidden">
+                            <img
+                              src={vid.thumbnail}
+                              alt={vid.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            />
+                            <div className="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/10 transition">
+                              <div className="w-10 h-10 rounded-full bg-rose-600/90 flex items-center justify-center text-white shadow-lg">
+                                <Play className="w-4 h-4 fill-current ml-0.5" />
+                              </div>
+                            </div>
+                            <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded">
+                              {vid.duration}
+                            </span>
+                          </div>
+                          <div className="p-2.5">
+                            <div className="text-xs font-semibold text-slate-200 line-clamp-2 leading-snug">
+                              {vid.title}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1">{vid.channel}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : !isLoadingYoutube ? (
+                    <div className="text-xs text-slate-500 py-2">
+                      No YouTube tutorials found for this topic. Use the Interactive AI Video Lesson above!
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ) : (
               <div className="text-xs text-slate-500 text-center py-16">Select a lesson from the Roadmap to begin learning.</div>
@@ -1090,10 +1442,17 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setServerUrlInput('https://personal-ai-coach-tnul.onrender.com')}
+                  onClick={() => setServerUrlInput('http://80.225.213.19:4000')}
                   className="text-emerald-400 hover:text-emerald-300 bg-slate-800 px-2 py-0.5 rounded font-mono"
                 >
-                  Cloud (Render)
+                  Oracle Cloud (24/7)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setServerUrlInput('https://personal-ai-coach-tnul.onrender.com')}
+                  className="text-sky-400 hover:text-sky-300 bg-slate-800 px-2 py-0.5 rounded font-mono"
+                >
+                  Render Cloud
                 </button>
               </div>
 

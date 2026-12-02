@@ -596,6 +596,120 @@ export declare const TeacherExplanationSchema: z.ZodObject<{
         options?: string[] | undefined;
     }[] | undefined;
 }>;
+export declare const VideoSlideSchema: z.ZodObject<{
+    slideNumber: z.ZodNumber;
+    title: z.ZodString;
+    bulletPoints: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
+    codeHighlight: z.ZodOptional<z.ZodObject<{
+        language: z.ZodString;
+        code: z.ZodString;
+    }, "strip", z.ZodTypeAny, {
+        code: string;
+        language: string;
+    }, {
+        code: string;
+        language: string;
+    }>>;
+    visualLabel: z.ZodOptional<z.ZodString>;
+    narrationScript: z.ZodString;
+    durationSeconds: z.ZodDefault<z.ZodNumber>;
+}, "strip", z.ZodTypeAny, {
+    title: string;
+    slideNumber: number;
+    bulletPoints: string[];
+    narrationScript: string;
+    durationSeconds: number;
+    codeHighlight?: {
+        code: string;
+        language: string;
+    } | undefined;
+    visualLabel?: string | undefined;
+}, {
+    title: string;
+    slideNumber: number;
+    narrationScript: string;
+    bulletPoints?: string[] | undefined;
+    codeHighlight?: {
+        code: string;
+        language: string;
+    } | undefined;
+    visualLabel?: string | undefined;
+    durationSeconds?: number | undefined;
+}>;
+export declare const VideoLectureStoryboardSchema: z.ZodObject<{
+    lessonId: z.ZodString;
+    title: z.ZodString;
+    slides: z.ZodArray<z.ZodObject<{
+        slideNumber: z.ZodNumber;
+        title: z.ZodString;
+        bulletPoints: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
+        codeHighlight: z.ZodOptional<z.ZodObject<{
+            language: z.ZodString;
+            code: z.ZodString;
+        }, "strip", z.ZodTypeAny, {
+            code: string;
+            language: string;
+        }, {
+            code: string;
+            language: string;
+        }>>;
+        visualLabel: z.ZodOptional<z.ZodString>;
+        narrationScript: z.ZodString;
+        durationSeconds: z.ZodDefault<z.ZodNumber>;
+    }, "strip", z.ZodTypeAny, {
+        title: string;
+        slideNumber: number;
+        bulletPoints: string[];
+        narrationScript: string;
+        durationSeconds: number;
+        codeHighlight?: {
+            code: string;
+            language: string;
+        } | undefined;
+        visualLabel?: string | undefined;
+    }, {
+        title: string;
+        slideNumber: number;
+        narrationScript: string;
+        bulletPoints?: string[] | undefined;
+        codeHighlight?: {
+            code: string;
+            language: string;
+        } | undefined;
+        visualLabel?: string | undefined;
+        durationSeconds?: number | undefined;
+    }>, "many">;
+}, "strip", z.ZodTypeAny, {
+    title: string;
+    lessonId: string;
+    slides: {
+        title: string;
+        slideNumber: number;
+        bulletPoints: string[];
+        narrationScript: string;
+        durationSeconds: number;
+        codeHighlight?: {
+            code: string;
+            language: string;
+        } | undefined;
+        visualLabel?: string | undefined;
+    }[];
+}, {
+    title: string;
+    lessonId: string;
+    slides: {
+        title: string;
+        slideNumber: number;
+        narrationScript: string;
+        bulletPoints?: string[] | undefined;
+        codeHighlight?: {
+            code: string;
+            language: string;
+        } | undefined;
+        visualLabel?: string | undefined;
+        durationSeconds?: number | undefined;
+    }[];
+}>;
 export declare const OrchestratorDecisionSchema: z.ZodObject<{
     goalId: z.ZodString;
     currentStage: z.ZodNativeEnum<typeof LifecycleStage>;

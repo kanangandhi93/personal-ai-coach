@@ -1,7 +1,9 @@
 import { 
   TeacherExplanation, 
   TeacherExplanationSchema, 
-  ExplanationStyle 
+  ExplanationStyle,
+  VideoLectureStoryboard,
+  VideoLectureStoryboardSchema
 } from '@coach/shared';
 import { llmAdapter } from '../ai/llm-adapter';
 import { CurriculumRepository } from '../db/repositories/curriculum.repository';
@@ -173,5 +175,130 @@ Explain this concept thoroughly, practically, and compellingly. Teach with depth
         }
       ]
     };
+  }
+
+  public static async generateVideoStoryboard(params: {
+    lessonId: string;
+    conceptName: string;
+    userId: string;
+  }): Promise<VideoLectureStoryboard> {
+    const systemPrompt = `You are a world-class Video Lecture Director & Educator.
+Create a crisp, engaging 5-slide animated explainer video script for the topic: "${params.conceptName}".
+Each slide will be shown on screen while an AI voice reads the narrationScript aloud.
+Keep narrationScript natural, conversational, enthusiastic, and easy to follow (2-3 sentences per slide, ~30-45 words).
+Output strictly valid JSON matching this schema:
+{
+  "lessonId": "${params.lessonId}",
+  "title": "Video Lecture Title",
+  "slides": [
+    {
+      "slideNumber": 1,
+      "title": "Slide Headline",
+      "visualLabel": "Analogy / Core Concept / Architecture / Code / Summary",
+      "bulletPoints": ["Short punchy point 1", "Short punchy point 2", "Short punchy point 3"],
+      "codeHighlight": {
+        "language": "python",
+        "code": "# Optional short snippet for this slide"
+      },
+      "narrationScript": "Welcome! Today we are breaking down...",
+      "durationSeconds": 14
+    }
+  ]
+}`;
+
+    const userPrompt = `Generate a 5-slide interactive video lecture storyboard for: "${params.conceptName}".
+Slide 1: Hook & Real-World Analogy
+Slide 2: Why It Matters & Core Mental Model
+Slide 3: How It Works Under the Hood
+Slide 4: Practical Code / Template Example (include codeHighlight)
+Slide 5: Common Mistakes & Key Takeaway`;
+
+    try {
+      const response = await llmAdapter.execute({
+        systemPrompt,
+        userPrompt,
+        responseFormat: 'json',
+        temperature: 0.3,
+        maxTokens: 2500
+      }, params.userId);
+
+      const parsed = response.parsedJson ?? JSON.parse(response.text);
+      parsed.lessonId = params.lessonId;
+      if (Array.isArray(parsed.slides)) {
+        parsed.slides = parsed.slides.map((s: any, idx: number) => ({
+          slideNumber: Number(s.slideNumber || idx + 1),
+          title: String(s.title || `Slide ${idx + 1}`),
+          visualLabel: s.visualLabel ? String(s.visualLabel) : undefined,
+          bulletPoints: Array.isArray(s.bulletPoints) ? s.bulletPoints.map(String) : [],
+          codeHighlight: s.codeHighlight && s.codeHighlight.code ? {
+            language: String(s.codeHighlight.language || 'text'),
+            code: String(s.codeHighlight.code)
+          } : undefined,
+          narrationScript: String(s.narrationScript || ''),
+          durationSeconds: Number(s.durationSeconds || 14)
+        }));
+      }
+      return VideoLectureStoryboardSchema.parse(parsed);
+    } catch (err: any) {
+      console.error('[TeacherAgent] Video storyboard fallback:', err.message);
+      return {
+        lessonId: params.lessonId,
+        title: `${params.conceptName} — Visual Walkthrough`,
+        slides: [
+          {
+            slideNumber: 1,
+            title: 'The Core Problem & Analogy',
+            visualLabel: 'Intuition',
+            bulletPoints: [
+              `Understanding "${params.conceptName}" starts with intent.`,
+              'Think of it like giving clear blueprints to a skilled builder.',
+              'Ambiguity creates unpredictable results.'
+            ],
+            narrationScript: `Welcome to this visual walkthrough of ${params.conceptName}. Think of working with AI or complex systems like briefing a skilled builder: without a clear blueprint, you get guesswork.`,
+            durationSeconds: 12
+          },
+          {
+            slideNumber: 2,
+            title: 'Why Structured Engineering Matters',
+            visualLabel: 'Mental Model',
+            bulletPoints: [
+              'Separates context, instructions, and constraints.',
+              'Makes outputs repeatable and reliable.',
+              'Reduces debugging time in production.'
+            ],
+            narrationScript: `When you separate your context, your core instruction, and your output constraints, your results become consistent and repeatable every single time.`,
+            durationSeconds: 12
+          },
+          {
+            slideNumber: 3,
+            title: 'Practical Implementation',
+            visualLabel: 'Code & Template',
+            bulletPoints: [
+              'Define the role clearly first.',
+              'Provide concrete examples or format rules.',
+              'Validate outputs before using them.'
+            ],
+            codeHighlight: {
+              language: 'python',
+              code: `# Structured Pattern\nprompt = {\n  "role": "Expert Mentor",\n  "task": "${params.conceptName}",\n  "format": "JSON"\n}`
+            },
+            narrationScript: `Here is how this looks in practice. Notice how we explicitly define the role, the task, and the expected output format before running anything.`,
+            durationSeconds: 14
+          },
+          {
+            slideNumber: 4,
+            title: 'Key Takeaways',
+            visualLabel: 'Summary',
+            bulletPoints: [
+              'Clarity beats cleverness.',
+              'Always test edge cases and constraints.',
+              'Practice with real examples in the Practice Lab!'
+            ],
+            narrationScript: `To wrap up: clarity always beats cleverness. Test your edge cases, verify your outputs, and try a hands-on challenge in the Practice Lab next!`,
+            durationSeconds: 12
+          }
+        ]
+      };
+    }
   }
 }

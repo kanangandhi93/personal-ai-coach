@@ -124,6 +124,25 @@ export const TeacherExplanationSchema = z.object({
   })).default([])
 });
 
+export const VideoSlideSchema = z.object({
+  slideNumber: z.number().int().min(1),
+  title: z.string(),
+  bulletPoints: z.array(z.string()).default([]),
+  codeHighlight: z.object({
+    language: z.string(),
+    code: z.string()
+  }).optional(),
+  visualLabel: z.string().optional(),
+  narrationScript: z.string(),
+  durationSeconds: z.number().min(3).max(120).default(12)
+});
+
+export const VideoLectureStoryboardSchema = z.object({
+  lessonId: z.string(),
+  title: z.string(),
+  slides: z.array(VideoSlideSchema).min(1)
+});
+
 // Phase 1 Orchestrator Schemas
 export const OrchestratorDecisionSchema = z.object({
   goalId: z.string(),

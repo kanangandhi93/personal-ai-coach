@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ResearchVerificationResultSchema = exports.SourceReferenceSchema = exports.VerifyClaimRequestSchema = exports.RecordReviewResultSchema = exports.ConceptMasterySchema = exports.EvaluateMasteryRequestSchema = exports.EvidenceBreakdownSchema = exports.SubmitPracticalSchema = exports.PracticalTaskSchema = exports.GeneratePracticalRequestSchema = exports.SubmitAssessmentAttemptSchema = exports.AssessmentSchema = exports.ExamQuestionSchema = exports.GenerateAssessmentRequestSchema = exports.PracticeEvaluationSchema = exports.PracticeSubmissionSchema = exports.PracticeExerciseSchema = exports.PracticeExerciseRequestSchema = exports.DoubtResolutionSchema = exports.DoubtQuerySchema = exports.NoteSchema = exports.StageOverrideRequestSchema = exports.OrchestratorDecisionSchema = exports.TeacherExplanationSchema = exports.TeacherExplanationRequestSchema = exports.CurriculumRoadmapSchema = exports.DiagnosticQuestionSchema = exports.ConceptItemSchema = exports.ModuleItemSchema = exports.LessonItemSchema = exports.LLMStructuredOutputSchema = exports.LLMCompletionRequestSchema = exports.UpdateLearningGoalSchema = exports.CreateLearningGoalSchema = exports.AgentTypeSchema = exports.AssessmentTypeSchema = exports.LearningPathModeSchema = exports.LifecycleStageSchema = exports.MasteryLevelSchema = void 0;
+exports.ResearchVerificationResultSchema = exports.SourceReferenceSchema = exports.VerifyClaimRequestSchema = exports.RecordReviewResultSchema = exports.ConceptMasterySchema = exports.EvaluateMasteryRequestSchema = exports.EvidenceBreakdownSchema = exports.SubmitPracticalSchema = exports.PracticalTaskSchema = exports.GeneratePracticalRequestSchema = exports.SubmitAssessmentAttemptSchema = exports.AssessmentSchema = exports.ExamQuestionSchema = exports.GenerateAssessmentRequestSchema = exports.PracticeEvaluationSchema = exports.PracticeSubmissionSchema = exports.PracticeExerciseSchema = exports.PracticeExerciseRequestSchema = exports.DoubtResolutionSchema = exports.DoubtQuerySchema = exports.NoteSchema = exports.StageOverrideRequestSchema = exports.OrchestratorDecisionSchema = exports.VideoLectureStoryboardSchema = exports.VideoSlideSchema = exports.TeacherExplanationSchema = exports.TeacherExplanationRequestSchema = exports.CurriculumRoadmapSchema = exports.DiagnosticQuestionSchema = exports.ConceptItemSchema = exports.ModuleItemSchema = exports.LessonItemSchema = exports.LLMStructuredOutputSchema = exports.LLMCompletionRequestSchema = exports.UpdateLearningGoalSchema = exports.CreateLearningGoalSchema = exports.AgentTypeSchema = exports.AssessmentTypeSchema = exports.LearningPathModeSchema = exports.LifecycleStageSchema = exports.MasteryLevelSchema = void 0;
 const zod_1 = require("zod");
 const types_1 = require("../types");
 exports.MasteryLevelSchema = zod_1.z.nativeEnum(types_1.MasteryLevel);
@@ -110,6 +110,23 @@ exports.TeacherExplanationSchema = zod_1.z.object({
         options: zod_1.z.array(zod_1.z.string()).optional(),
         answer: zod_1.z.string()
     })).default([])
+});
+exports.VideoSlideSchema = zod_1.z.object({
+    slideNumber: zod_1.z.number().int().min(1),
+    title: zod_1.z.string(),
+    bulletPoints: zod_1.z.array(zod_1.z.string()).default([]),
+    codeHighlight: zod_1.z.object({
+        language: zod_1.z.string(),
+        code: zod_1.z.string()
+    }).optional(),
+    visualLabel: zod_1.z.string().optional(),
+    narrationScript: zod_1.z.string(),
+    durationSeconds: zod_1.z.number().min(3).max(120).default(12)
+});
+exports.VideoLectureStoryboardSchema = zod_1.z.object({
+    lessonId: zod_1.z.string(),
+    title: zod_1.z.string(),
+    slides: zod_1.z.array(exports.VideoSlideSchema).min(1)
 });
 // Phase 1 Orchestrator Schemas
 exports.OrchestratorDecisionSchema = zod_1.z.object({

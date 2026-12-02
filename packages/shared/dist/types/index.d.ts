@@ -347,3 +347,27 @@ export interface UserExportData {
     masterySummary: any;
     reviewSchedule: any[];
 }
+export interface VideoSlide {
+    slideNumber: number;
+    title: string;
+    bulletPoints: string[];
+    codeHighlight?: {
+        language: string;
+        code: string;
+    };
+    visualLabel?: string;
+    narrationScript: string;
+    durationSeconds: number;
+}
+export interface VideoLectureStoryboard {
+    lessonId: string;
+    title: string;
+    slides: VideoSlide[];
+}
+export interface YouTubeVideoSuggestion {
+    videoId: string;
+    title: string;
+    channel: string;
+    duration: string;
+    thumbnail: string;
+}

@@ -68,8 +68,8 @@ export class LLMProviderAdapter {
       candidateOrder.push(request.preferredProvider as FreeAIProvider);
     }
 
-    // Default priority order for free providers (Groq first, Cohere second for ultra-low latency & reliability)
-    const defaultPriority: FreeAIProvider[] = ['groq', 'cohere', 'openrouter', 'cerebras', 'gemini'];
+    // Default priority order for free providers (Groq, Gemini 3.8 Flash, Cohere, OpenRouter)
+    const defaultPriority: FreeAIProvider[] = ['groq', 'gemini', 'cohere', 'openrouter', 'cerebras'];
     for (const p of defaultPriority) {
       if (!candidateOrder.includes(p)) {
         candidateOrder.push(p);

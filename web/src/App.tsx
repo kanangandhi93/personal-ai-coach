@@ -313,11 +313,18 @@ export default function App() {
 
   const fetchYoutubeSuggestions = async (conceptName: string, overrideUrl?: string) => {
     const target = overrideUrl || apiBase;
+    const renderFallback = 'https://personal-ai-coach-tnul.onrender.com';
     setIsLoadingYoutube(true);
     try {
-      const res = await fetch(`${target}/api/lessons/youtube/search?q=${encodeURIComponent(conceptName)}`, {
+      let res = await fetch(`${target}/api/lessons/youtube/search?q=${encodeURIComponent(conceptName)}`, {
         headers: { 'Authorization': 'Bearer dev-token' }
       });
+      if (!res.ok && target !== renderFallback) {
+        res = await fetch(`${renderFallback}/api/lessons/youtube/search?q=${encodeURIComponent(conceptName)}`, {
+          headers: { 'Authorization': 'Bearer dev-token' }
+        });
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (Array.isArray(data.videos)) {
         setYoutubeVideos(data.videos);
@@ -338,9 +345,10 @@ export default function App() {
       return;
     }
 
+    const renderFallback = 'https://personal-ai-coach-tnul.onrender.com';
     setIsLoadingVideo(true);
     try {
-      const res = await fetch(`${apiBase}/api/lessons/${selectedLessonId}/video-storyboard`, {
+      let res = await fetch(`${apiBase}/api/lessons/${selectedLessonId}/video-storyboard`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -348,15 +356,31 @@ export default function App() {
         },
         body: JSON.stringify({ conceptName: explanation.title })
       });
+      if (!res.ok && apiBase !== renderFallback) {
+        res = await fetch(`${renderFallback}/api/lessons/${selectedLessonId}/video-storyboard`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer dev-token'
+          },
+          body: JSON.stringify({ conceptName: explanation.title })
+        });
+      }
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} ${errText.slice(0, 80)}`);
+      }
       const data = await res.json();
       if (data?.slides?.length) {
         setVideoStoryboard(data);
         setShowVideoPlayer(true);
         setCurrentSlideIndex(0);
         setIsPlayingVideo(true);
+      } else {
+        throw new Error('No slides returned by server');
       }
-    } catch {
-      alert('Could not generate AI Video Lecture. Please check server connection.');
+    } catch (err: any) {
+      alert(`Could not generate AI Video Lecture (${apiBase}): ${err?.message || 'Unknown error'}`);
     } finally {
       setIsLoadingVideo(false);
     }
@@ -950,17 +974,17 @@ export default function App() {
                     <Sparkles className="w-4 h-4" />
                     1. Intuition & Mental Model
                   </h4>
-                  <p className="text-slate-300 leading-relaxed whitespace-pre-line text-sm">{explanation.overview}</p>
+                  <p className="text-slate-300 leading-relaxed whitespace-pre-line text-sm">{explanation.overview?.replace(/\\n/g, '\n')}</p>
                 </div>
 
                 <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
                   <h4 className="font-bold text-amber-400 mb-2">2. Why, When & Where</h4>
-                  <div className="text-slate-300 leading-relaxed whitespace-pre-line">{explanation.whyWhenWhere}</div>
+                  <div className="text-slate-300 leading-relaxed whitespace-pre-line">{explanation.whyWhenWhere?.replace(/\\n/g, '\n')}</div>
                 </div>
 
                 <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
                   <h4 className="font-bold text-indigo-400 mb-2">3. Internal Architecture & Mechanics</h4>
-                  <div className="text-slate-300 leading-relaxed whitespace-pre-line mb-3">{explanation.internalMechanisms}</div>
+                  <div className="text-slate-300 leading-relaxed whitespace-pre-line mb-3">{explanation.internalMechanisms?.replace(/\\n/g, '\n')}</div>
                   {explanation.diagramMermaid && (
                     <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-slate-300">
                       <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-2">Architectural Process Flow</div>
